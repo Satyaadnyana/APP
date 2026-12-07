@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@theme {
+  /* Palet dari rancangan UI/UX Rakit Ruang (kayu hangat + krem) */
+  --color-ink: #2b2724;
+  --color-ink-deep: #1f1c1a;
+  --color-cream: #fbf8f3;
+  --color-sand: #f3ede4;
+  --color-line: #ebe3d7;
+  --color-line-2: #e6ddd1;
+  --color-wood: #a0673c;
+  --color-wood-dark: #8a5530;
+  --color-wood-deep: #6e4325;
+  --color-accent: #c58b5c;
+  --color-accent-light: #e3c3a2;
+  --color-muted: #5a524b;
+  --color-muted-2: #6b655b;
+  --color-body: #4a4640;
+  --color-wa: #1f7a4d;
+  --color-danger: #a23b1e;
+  /* Panel admin */
+  --color-adm-bg: #f4f1ec;
+  --color-adm-ink: #1c1b19;
+  --color-adm-line: #e0dad0;
+  --color-adm-field: #d9d1c4;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-lora), Georgia, serif;
+  --font-admin: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --animate-rise: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-slowzoom: slowzoom 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slowzoom {
+    from { transform: scale(1.06); }
+    to { transform: scale(1); }
+  }
+}
+
+:root {
+  color-scheme: light;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+body {
+  @apply bg-cream font-sans text-ink antialiased;
+}
+/* iOS: font < 16px di input memicu auto-zoom. */
+input, select, textarea {
+  font-size: 16px;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* Pola garis untuk slot foto yang belum diisi */
+.ph {
+  background: repeating-linear-gradient(135deg, #e3ddd3 0 10px, #ddd6ca 10px 20px);
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@utility field {
+  @apply block w-full rounded-xl border-[1.5px] border-adm-field bg-[#fbfaf7] px-3.5 py-3 text-base text-ink
+    placeholder:text-[#9a938a] focus:outline-2 focus:outline-offset-1 focus:outline-accent disabled:opacity-60;
+}
+@utility field-sm {
+  @apply block w-full rounded-lg border-[1.5px] border-adm-field bg-white px-2.5 py-2 text-sm text-ink
+    focus:outline-2 focus:outline-offset-1 focus:outline-accent;
+}
+@utility lbl {
+  @apply flex flex-col gap-1.5 text-sm font-semibold;
+}
+@utility pick {
+  @apply transition duration-200 hover:-translate-y-0.5 hover:border-wood-dark hover:shadow-[0_16px_34px_rgba(43,39,36,.10)];
+}
+@utility btn-dark {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[15px] font-bold text-cream
+    transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0;
+}
+@utility btn-wood {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-wood-dark px-6 py-3 text-[15px] font-bold text-white
+    transition hover:bg-wood-deep disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-outline {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-ink px-6 py-3.5 text-[15px] font-semibold text-ink
+    disabled:cursor-not-allowed disabled:opacity-35;
+}
+@utility btn-wa {
+  @apply inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-wa px-6 py-3.5 text-[15px] font-bold text-white
+    transition hover:brightness-110 disabled:opacity-50;
+}
+@utility card {
+  @apply rounded-[22px] border border-line bg-white shadow-[0_1px_2px_rgba(43,39,36,.04),0_12px_32px_rgba(43,39,36,.05)];
+}
+@utility eyebrow {
+  @apply text-xs font-semibold tracking-[0.24em] text-wood;
+}
+@utility h-section {
+  @apply font-serif text-[clamp(30px,3.6vw,46px)] font-medium leading-[1.1];
+}
+/* Panel admin */
+@utility a-card {
+  @apply rounded-[18px] border border-adm-line bg-white;
+}
+@utility a-btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-wood-dark px-6 py-3 text-[15px] font-bold text-white
+    hover:bg-wood-deep disabled:opacity-40;
+}
+@utility a-btn-dark {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-adm-ink px-4 py-3 text-sm font-bold text-adm-bg disabled:opacity-40;
+}
+@utility a-chip {
+  @apply rounded-lg bg-adm-bg px-3 py-2 text-xs font-bold text-adm-ink hover:bg-[#ebe5dc] disabled:opacity-35;
+}
+@utility a-chip-danger {
+  @apply rounded-lg bg-[#fbede7] px-3 py-2 text-xs font-bold text-danger hover:bg-[#f6ddd3];
+}
+
+.zoom { overflow: hidden; }
+.zoom img { transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.zoom:hover img { transform: scale(1.05); }
+.lift { transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.35s ease; }
+.lift:hover { transform: translateY(-6px); box-shadow: 0 22px 48px rgba(43, 39, 36, 0.12); }
+details summary { list-style: none; cursor: pointer; }
+details summary::-webkit-details-marker { display: none; }
+details[open] .plus { transform: rotate(45deg); }
+
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem); }
+@media (min-width: 1024px) { .pb-safe { padding-bottom: 4rem; } }
+.bottom-safe { padding-bottom: env(safe-area-inset-bottom); }

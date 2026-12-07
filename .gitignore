@@ -1,0 +1,41 @@
+# ============================================================
+# Rakit Ruang — file yang TIDAK BOLEH masuk Git
+# ============================================================
+
+# --- Rahasia / environment (JANGAN PERNAH di-commit) ---
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+secrets/
+**/secrets/
+.vercel
+**/.vercel
+.supabase/
+
+# --- Data asli & backup database ---
+*.xlsx
+*.xls
+*.csv
+*.dump
+*.backup
+backup_*.sql
+backup-*.sql
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# --- OS / editor ---
+.DS_Store
+.idea/

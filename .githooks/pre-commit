@@ -1,0 +1,25 @@
+#!/bin/sh
+# Rakit Ruang: tolak commit yang berisi file env / rahasia.
+# Aktifkan sekali per clone (dari folder APP):  git config core.hooksPath .githooks
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$staged" ] && exit 0
+
+bad_files=$(echo "$staged" | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|\.xlsx?$|\.dump$|(^|/)backup[-_].*\.sql$' | grep -v '\.env\.example$')
+if [ -n "$bad_files" ]; then
+  echo "✗ Commit dibatalkan: file rahasia/data ikut di-stage:"
+  echo "$bad_files" | sed 's/^/    /'
+  echo "  Keluarkan dengan: git restore --staged <file>"
+  exit 1
+fi
+
+# Pola rahasia di isi file: password di connection string, JWT (anon/service key),
+# secret key Supabase, dan password asli di SQL (bukan placeholder <...>)
+hits=$(git diff --cached -U0 -- . ':(exclude)*.example' ':(exclude).githooks/*' \
+  | grep -E '^\+' \
+  | grep -nE 'postgres(ql)?://[^:<[:space:]]+:[^@<[:space:]\[]{6,}@|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9]{10,}|PASSWORD '"'"'[A-Za-z0-9_+/=!$%^&*.@#-]{8,}'"'"'|CRON_SECRET=[0-9a-f]{16,}')
+if [ -n "$hits" ]; then
+  echo "✗ Commit dibatalkan: terdeteksi kemungkinan rahasia di perubahan:"
+  echo "$hits" | cut -c1-160 | sed 's/^/    /'
+  exit 1
+fi
+exit 0
