@@ -7,6 +7,13 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Hanya domain resmi: alamat *.workers.dev & preview dimatikan
+  "routes": [
+    { "pattern": "rakitruangstudio.com", "custom_domain": true },
+    { "pattern": "www.rakitruangstudio.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "rakitruang" }],
   // 01:00 UTC = ping database (cegah Supabase gratis di-pause)
   // 01:30 UTC = hapus draft service yang ditinggal > 24 jam

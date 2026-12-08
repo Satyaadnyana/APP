@@ -1,18 +1,31 @@
 /**
  * Pintu masuk Worker: website (dari build OpenNext) + jadwal cron.
- * Cron memanggil route yang sama seperti dulu di Vercel, dengan Bearer CRON_SECRET.
+ * - Semua alamat selain rakitruangstudio.com (mis. www.) dialihkan permanen (301).
+ * - Cron memanggil route internal dengan Bearer CRON_SECRET.
  */
 // @ts-expect-error: file ini dibuat oleh `opennextjs-cloudflare build`
 import { default as handler } from "./.open-next/worker.js";
 
+const CANONICAL_HOST = "rakitruangstudio.com";
+
 type Env = { CRON_SECRET?: string };
+type Ctx = { waitUntil(p: Promise<unknown>): void };
 
 export default {
-  fetch: handler.fetch,
+  fetch(request: Request, env: Env, ctx: Ctx) {
+    const url = new URL(request.url);
+    if (url.hostname !== CANONICAL_HOST && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+      url.protocol = "https:";
+      url.hostname = CANONICAL_HOST;
+      url.port = "";
+      return Response.redirect(url.toString(), 301);
+    }
+    return handler.fetch(request, env, ctx);
+  },
 
-  async scheduled(controller: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+  async scheduled(controller: { cron: string }, env: Env, ctx: Ctx) {
     const path = controller.cron === "30 1 * * *" ? "/api/cron/cleanup" : "/api/health";
-    const req = new Request(`https://rakitruang.internal${path}`, {
+    const req = new Request(`https://${CANONICAL_HOST}${path}`, {
       headers: { authorization: `Bearer ${env.CRON_SECRET ?? ""}` },
     });
     ctx.waitUntil(

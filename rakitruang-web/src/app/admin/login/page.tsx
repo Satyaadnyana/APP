@@ -20,7 +20,7 @@ export default async function LoginPage() {
         <h1 className="text-[26px] font-extrabold">Masuk</h1>
         <ActionForm action={login}>
           <label className="lbl">Email
-            <input name="email" type="email" required autoComplete="username" placeholder="admin@rakitruang.id" className="field bg-white" />
+            <input name="email" type="email" required autoComplete="username" placeholder="admin@rakitruangstudio.com" className="field bg-white" />
           </label>
           <label className="lbl">Kata sandi
             <input name="password" type="password" required autoComplete="current-password" placeholder="••••••••" className="field bg-white" />
