@@ -11,5 +11,7 @@
   // 01:00 UTC = ping database (cegah Supabase gratis di-pause)
   // 01:30 UTC = hapus draft service yang ditinggal > 24 jam
   "triggers": { "crons": ["0 1 * * *", "30 1 * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Variabel & secret diatur di dashboard Cloudflare: jangan dihapus saat deploy dari GitHub
+  "keep_vars": true
 }
