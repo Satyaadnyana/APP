@@ -1,6 +1,6 @@
 # Rakit Ruang — Website & Panel Admin
 
-Next.js 16 (App Router) + Supabase (Postgres, Auth, Storage), di-deploy ke Vercel.
+Next.js 16 (App Router) + Supabase (Postgres, Auth, Storage), di-hosting di Cloudflare Workers.
 Responsif untuk HP Android/iPhone, iPad/tablet, dan laptop berbagai ukuran.
 Cara bangun sama dengan aplikasi jualbeliiapel: database hanya diakses server
 (role `app_writer` lewat pooler), browser tidak pernah memegang kunci rahasia.
@@ -36,22 +36,26 @@ Prasyarat database: `../rakitruang-database/01`–`05` dan `07_app_access.sql` s
 | `npm run lint` | ESLint (aturan React Compiler) |
 | `npx tsc --noEmit` | cek tipe (jalankan `build` sekali dulu) |
 
-## Deploy (sekali)
+## Deploy: Cloudflare Workers (sekali)
 
-1. **Database**: buka `07_app_access.sql`, ganti `<PASSWORD_APP>` dengan password kuat
-   (`openssl rand -hex 24`), jalankan di SQL Editor. **Jangan simpan file yang sudah berisi password**: kembalikan ke placeholder setelah dijalankan.
-2. **Connection string**: Supabase → Connect → *Transaction pooler* (port 6543). Ganti user menjadi `app_writer.<project-ref>` dan password dengan password langkah 1.
-3. **Supabase Auth**: matikan *Allow new users to sign up*. Admin dibuat manual lalu didaftarkan lewat `04_setup_admin.sql`.
-4. **Vercel**: Import project, *Root Directory* = `rakitruang-web`. Isi Environment Variables (Production & Preview):
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (rahasia)
-   - `DATABASE_URL` (rahasia, dari langkah 2)
-   - `CRON_SECRET` (rahasia, `openssl rand -hex 32`)
-   - **Jangan** isi `DEV_AUTH_BYPASS_EMAIL` di Vercel (khusus lokal; diabaikan di production).
-5. **Cron** sudah ada di `vercel.json`:
-   - `/api/health` setiap hari 01:00 UTC: ping database supaya project Supabase gratis tidak di-pause.
-   - `/api/cron/cleanup` 01:30 UTC: hapus draft service > 24 jam yang tidak selesai upload, beserta fotonya.
-6. Setelah deploy: login `/admin`, isi nomor WhatsApp admin di **Tampilan Situs**, lalu lengkapi harga, foto, dan zona (dashboard menampilkan daftar "Perlu dilengkapi").
+Hosting memakai Cloudflare Workers lewat adapter OpenNext (`wrangler.jsonc`, `open-next.config.ts`, `worker.ts`).
+Gratis untuk usaha (100.000 request/hari), server dekat pengunjung Indonesia.
+
+1. **Database**: `07_app_access.sql` sudah dijalankan dengan password kuat (lihat README database). Jangan simpan file berisi password asli.
+2. **Cloudflare → Workers & Pages → Create → Import a repository** → pilih repo ini.
+   - Project name: `rakitruang` (harus sama dengan `name` di `wrangler.jsonc`)
+   - Root directory: `rakitruang-web`
+   - Build command: `npx opennextjs-cloudflare build`
+   - Deploy command: `npx opennextjs-cloudflare deploy`
+   - **Build variables** (hanya yang publik): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+3. Setelah deploy pertama: **Settings → Variables and Secrets** → tambah sebagai **Secret**:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `CRON_SECRET`. Lalu deploy ulang.
+4. **Jangan** deploy dari laptop (`npm run deploy`): adapter memasukkan isi `.env.local` ke bundle. Deploy selalu lewat `git push` (build di Cloudflare tidak punya `.env.local`).
+5. **Cron** sudah ada di `wrangler.jsonc` (01:00 UTC ping database, 01:30 UTC hapus draft service basi), dijalankan `worker.ts`.
+6. **Supabase Auth**: matikan *Allow new users to sign up*; isi *Site URL* dengan domain website.
+7. Login `/admin`, isi nomor WhatsApp & data footer di **Tampilan Situs**.
+
+Uji di mesin Cloudflare secara lokal: `npx opennextjs-cloudflare build && npx wrangler dev` (hasil build `.open-next/` berisi rahasia dari `.env.local`: jangan dibagikan; sudah di-.gitignore).
 
 ## Cara kerja penting
 
@@ -64,4 +68,4 @@ Prasyarat database: `../rakitruang-database/01`–`05` dan `07_app_access.sql` s
 
 - Semua `.env*` diabaikan Git kecuali `.env.example`.
 - Aktifkan pre-commit hook sekali dari folder `APP`: `git config core.hooksPath .githooks`. Hook menolak file env dan pola rahasia (password di connection string, JWT, `sb_secret_`, password asli di SQL).
-- Nilai rahasia hanya di `.env.local` (lokal) dan Vercel → Settings → Environment Variables.
+- Nilai rahasia hanya di `.env.local` (lokal) dan Cloudflare → Worker `rakitruang` → Settings → Variables and Secrets.

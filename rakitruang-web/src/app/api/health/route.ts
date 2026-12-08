@@ -2,7 +2,7 @@ import { sql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** Keep-alive Supabase Free Plan (dipanggil Vercel Cron harian). */
+/** Keep-alive Supabase Free Plan (dipanggil cron harian di worker.ts). */
 export async function GET() {
   try {
     const [r] = await sql()<{ ping: string }[]>`select ping() as ping`;

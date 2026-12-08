@@ -16,3 +16,9 @@ npm-debug.log*
 !.env.example
 
 .vercel
+
+# Cloudflare Workers (hasil build & rahasia lokal)
+/.open-next/
+/.wrangler/
+.dev.vars
+.dev.vars.*

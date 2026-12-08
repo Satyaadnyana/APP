@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Hapus draft service yang ditinggal customer > 24 jam: file di Storage dulu,
- * lalu barisnya. Hanya bisa dipanggil Vercel Cron (Authorization: Bearer CRON_SECRET).
+ * lalu barisnya. Hanya bisa dipanggil cron di worker.ts (Authorization: Bearer CRON_SECRET).
  */
 export async function GET(req: Request) {
   if (req.headers.get("authorization") !== `Bearer ${env.cronSecret()}`) {

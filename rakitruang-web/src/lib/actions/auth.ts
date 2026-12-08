@@ -14,7 +14,7 @@ export async function login(_: ActionState, fd: FormData): Promise<ActionState> 
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    // Pesan asli hanya di log server (Terminal / Vercel Logs)
+    // Pesan asli hanya di log server (Terminal / Cloudflare Logs)
     console.error("[login]", error.status, error.code ?? "", error.message);
     if (error.code === "email_not_confirmed") return { error: "Email belum dikonfirmasi. Di Supabase → Users, konfirmasi akun ini dulu." };
     return { error: "Email atau kata sandi salah." };
