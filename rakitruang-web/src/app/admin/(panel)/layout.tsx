@@ -13,10 +13,9 @@ export default async function PanelLayout({ children }: LayoutProps<"/admin">) {
     select (select count(*) from service_requests where status = 'baru')::int as service,
            (select count(*) from consultations where status = 'baru')::int as lead`;
   return (
-    <div className="flex min-h-dvh bg-adm-bg font-admin text-adm-ink">
+    <div className="flex min-h-dvh flex-col bg-adm-bg font-admin text-adm-ink lg:flex-row">
       <AdminNav email={admin.email} badges={b} logout={logout} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="lg:hidden" />
         <main className="pb-safe mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 pt-5 sm:px-6 lg:px-[4%] lg:pt-7">{children}</main>
       </div>
     </div>
