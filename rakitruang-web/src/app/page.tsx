@@ -46,7 +46,7 @@ export default async function Home() {
         <main className="flex flex-1 flex-col justify-end gap-12">
           <div className="flex max-w-[680px] flex-col gap-5">
             <span className="inline-flex animate-rise items-center gap-3 text-xs font-semibold tracking-[0.24em] text-accent-light">
-              <span className="h-px w-8 bg-accent" />DESIGN &amp; BUILD
+              <span className="h-px w-8 bg-accent" />A SPACE SPECIALLY DESIGNED FOR YOU
             </span>
             <h1 className="animate-rise font-serif text-[clamp(44px,6.4vw,92px)] font-medium leading-[1] tracking-[-0.02em] text-balance [animation-delay:.08s]">
               Ruang impianmu, <em className="text-accent-light">dirakit rapi.</em>
