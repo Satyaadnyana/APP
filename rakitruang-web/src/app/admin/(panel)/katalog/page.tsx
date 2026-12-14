@@ -103,8 +103,7 @@ export default async function KatalogPage() {
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-semibold text-body">Cara hitung
-                    <select name="pricing_method" defaultValue={it.pricing_method} className="field-sm text-[13px]">
-                      <option value="per_meter_lari">Per meter lari (sisi terpanjang)</option>
+                    <select name="pricing_method" defaultValue={it.pricing_method === "per_meter_lari" ? "per_meter_persegi" : it.pricing_method} className="field-sm text-[13px]">
                       <option value="per_meter_persegi">Per m² (2 sisi terpanjang)</option>
                       <option value="per_unit">Per unit</option>
                     </select>

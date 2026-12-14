@@ -22,27 +22,27 @@ export const phoneOk = (p: string) => /^62[0-9]{8,13}$/.test(p);
 export type PricingMethod = "per_meter_lari" | "per_meter_persegi" | "per_unit";
 
 /**
- * Jumlah yang ditagih (meter lari / m²). Sama dengan aturan di README database:
- *   per_meter_lari    = sisi terpanjang antara panjang & tinggi (min 1 m)
- *   per_meter_persegi = 2 sisi terpanjang, masing-masing min 1 m
+ * Jumlah yang ditagih (m²):
+ *   per_meter_persegi = 2 sisi terpanjang dari P/L/T, sisi < 1 m dihitung 1 m
+ *                       (mis. 150×50×250 cm → 2,5 × 1,5 = 3,75 m²; 50×60×200 cm → 2 × 1 = 2 m²)
+ *   per_meter_lari    = sudah tidak dipakai; dihitung sama dengan m² (data lama tetap aman)
  *   per_unit          = 1
  */
 export function billableQty(method: PricingMethod, p: number, l: number, t: number, minM = 1): number | null {
-  const P = (p || 0) / 100, L = (l || 0) / 100, T = (t || 0) / 100;
-  let q: number | null = null;
-  if (method === "per_unit") q = 1;
-  else if (method === "per_meter_lari") {
-    const mx = Math.max(P, T);
-    if (mx > 0) q = Math.max(minM, mx);
-  } else {
-    const a = [P, L, T].sort((x, y) => y - x);
-    if (a[0] > 0) q = Math.max(minM, a[0]) * Math.max(minM, a[1]);
-  }
-  return q === null ? null : Math.round(q * 100) / 100;
+  if (method === "per_unit") return 1;
+  const s = billableSides(p, l, t, minM);
+  return s ? Math.round(s[0] * s[1] * 100) / 100 : null;
+}
+
+/** Dua sisi (meter) yang dikalikan untuk m², sudah dibulatkan ke minimum. */
+export function billableSides(p: number, l: number, t: number, minM = 1): [number, number] | null {
+  const a = [p, l, t].map((x) => (x || 0) / 100).sort((x, y) => y - x);
+  if (!(a[0] > 0)) return null;
+  return [Math.max(minM, a[0]), Math.max(minM, a[1])];
 }
 
 export const methodLabel: Record<PricingMethod, string> = {
-  per_meter_lari: "Per meter lari (sisi terpanjang)",
+  per_meter_lari: "Per m² (2 sisi terpanjang)",
   per_meter_persegi: "Per m² (2 sisi terpanjang)",
   per_unit: "Per unit",
 };

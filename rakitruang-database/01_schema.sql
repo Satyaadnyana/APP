@@ -195,7 +195,7 @@ create table item_categories (
   id                 uuid primary key default gen_random_uuid(),
   slug               text unique not null,
   name               text not null,
-  pricing_method     pricing_method not null default 'per_meter_lari',
+  pricing_method     pricing_method not null default 'per_meter_persegi',
   default_length_cm  int,                -- ukuran default (cm) yang terisi otomatis di langkah Ukuran & Estimasi
   default_width_cm   int,
   default_height_cm  int,

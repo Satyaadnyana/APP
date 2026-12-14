@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createConsultation } from "@/lib/actions/public";
-import { billableQty, methodLabel, normPhone, num, phoneOk, rp, unitSuffix, waLink } from "@/lib/format";
+import { billableQty, billableSides, methodLabel, normPhone, num, phoneOk, rp, waLink } from "@/lib/format";
 import type { Catalog, Model, ModelPhoto } from "@/lib/queries";
 import { Img, WaIcon } from "./site";
 
@@ -30,6 +30,13 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
   const [model, setModel] = useState<string | null>(null); // id model, atau "gaya:<nama>"
   const [mat, setMat] = useState<string | null>(null);
   const [rows, setRows] = useState<Record<string, Row>>({});
+  // Satuan input ukuran. rows disimpan dalam satuan ini; toCm() mengubahnya ke cm.
+  const [unit, setUnit] = useState<"cm" | "m">("cm");
+  const toCm = (v: string | undefined) => {
+    const n = parseFloat(String(v ?? "").replace(",", "."));
+    return Number.isFinite(n) ? Math.round(unit === "m" ? n * 100 : n) : NaN;
+  };
+  const fromCm = (cm: number) => (unit === "m" ? String(Math.round(cm) / 100) : String(cm));
   const [note, setNote] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -75,7 +82,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
       if (!it) return;
       const md = m?.dims[id];
       const d = [md?.[0] ?? it.d[0], md?.[1] ?? it.d[1], md?.[2] ?? it.d[2]];
-      r[id] = { p: String(d[0]), l: String(d[1]), t: String(d[2]), on: rows[id]?.on ?? true };
+      r[id] = { p: fromCm(d[0]), l: fromCm(d[1]), t: fromCm(d[2]), on: rows[id]?.on ?? true };
     });
     return r;
   };
@@ -84,11 +91,13 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
   const calc = (id: string) => {
     const it = itemById.get(id)!;
     const r = rows[id] ?? { p: "", l: "", t: "", on: true };
-    const q = billableQty(it.method, parseFloat(r.p), parseFloat(r.l), parseFloat(r.t), minMeter);
+    const dim = [toCm(r.p), toCm(r.l), toCm(r.t)] as const;
+    const q = billableQty(it.method, dim[0], dim[1], dim[2], minMeter);
+    const sides = it.method === "per_unit" ? null : billableSides(dim[0], dim[1], dim[2], minMeter);
     const cell = mat ? prices[`${id}:${mat}`] : undefined;
     const unit = cell ? cell.unit : null;
     const sub = q !== null && unit !== null ? Math.round(q * unit) : null;
-    return { it, r, q, cell, unit, sub, on: r.on !== false };
+    return { it, r, q, sides, cell, unit, sub, on: r.on !== false };
   };
   const calcs = itemIds.filter((id) => itemById.has(id)).map(calc);
   const included = calcs.filter((c) => c.on);
@@ -148,13 +157,23 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
     setTarget(id); setModel(null); setSlide(0);
     const ids = isRoom ? rooms.find((r) => r.id === id)?.items ?? [] : [id];
     const r: Record<string, Row> = {};
-    ids.forEach((x) => { const it = itemById.get(x); if (it) r[x] = { p: String(it.d[0]), l: String(it.d[1]), t: String(it.d[2]), on: true }; });
+    ids.forEach((x) => { const it = itemById.get(x); if (it) r[x] = { p: fromCm(it.d[0]), l: fromCm(it.d[1]), t: fromCm(it.d[2]), on: true }; });
     setRows(r);
   };
   const pickModel = (key: string, m: Model | null) => {
     setModel(key); setSlide(0);
     if (m) setRows(initRows(itemIds, m));
     goSlide(0, slider.current, false);
+  };
+  const switchUnit = (u: "cm" | "m") => {
+    if (u === unit) return;
+    const conv = (v: string) => {
+      const n = parseFloat(String(v).replace(",", "."));
+      if (!Number.isFinite(n)) return v;
+      return u === "m" ? String(Math.round(n) / 100) : String(Math.round(n * 100));
+    };
+    setRows((s) => Object.fromEntries(Object.entries(s).map(([k, r]) => [k, { ...r, p: conv(r.p), l: conv(r.l), t: conv(r.t) }])));
+    setUnit(u);
   };
   const setRow = (id: string, k: keyof Row, v: string | boolean) => setRows((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
   const reset = () => {
@@ -165,7 +184,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
   const phoneBad = phone.trim() !== "" && !phoneOk(phoneNorm);
 
   const waMessage = (code: string | null) => {
-    const lines = included.map((c) => `  - ${c.it.name} (${c.r.p}×${c.r.l}×${c.r.t} cm): ${c.sub === null ? "menyusul" : rp(c.sub)}`);
+    const lines = included.map((c) => `  - ${c.it.name} (${toCm(c.r.p)}×${toCm(c.r.l)}×${toCm(c.r.t)} cm): ${c.sub === null ? "menyusul" : rp(c.sub)}`);
     return [
       "Halo Admin Rakit Ruang, saya mau konsultasi desain:",
       ...(code ? [`• Kode: ${code}`] : []),
@@ -191,7 +210,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
       modelId: selModel?.id ?? null,
       modelName: selCard?.name ?? null,
       materialId: mat,
-      rows: itemIds.map((id) => ({ itemId: id, p: Number(rows[id]?.p), l: Number(rows[id]?.l), t: Number(rows[id]?.t), on: rows[id]?.on !== false })),
+      rows: itemIds.map((id) => ({ itemId: id, p: toCm(rows[id]?.p), l: toCm(rows[id]?.l), t: toCm(rows[id]?.t), on: rows[id]?.on !== false })),
       note, name, phone,
       website: (document.getElementById("rr-website") as HTMLInputElement | null)?.value ?? "",
     }).catch(() => ({ ok: false as const, error: "Koneksi terputus. Coba lagi." }));
@@ -297,7 +316,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] gap-4">
                 {(isRoom
                   ? rooms.map((r) => ({ id: r.id, name: r.name, img: r.img, sub: r.items.map((x) => itemById.get(x)?.name).filter(Boolean).join(", ") || "Isi paket menyusul" }))
-                  : items.map((i) => ({ id: i.id, name: i.name, img: i.img, sub: i.method === "per_meter_persegi" ? "Dihitung per m²" : i.method === "per_unit" ? "Dihitung per unit" : "Dihitung per meter lari" }))
+                  : items.map((i) => ({ id: i.id, name: i.name, img: i.img, sub: i.method === "per_unit" ? "Dihitung per unit" : "Dihitung per m²" }))
                 ).map((t) => (
                   <button key={t.id} type="button" onClick={() => pickTarget(t.id)} className={card(target === t.id)}>
                     <Img src={t.img} className="h-[120px] w-full rounded-[10px]" />
@@ -360,6 +379,17 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
                 title="Ukuran & estimasi biaya"
                 sub={isRoom ? "Ukuran awal diisi dari contoh proyek kami. Ubah sesuai ruanganmu, atau matikan item yang tidak perlu." : "Isi ukuran furnitur yang kamu mau. Angka awal adalah ukuran standar."}
               />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm font-semibold text-body">Satuan ukuran</span>
+                <div className="inline-flex rounded-full border border-line bg-white p-1" role="group" aria-label="Satuan ukuran">
+                  {(["cm", "m"] as const).map((u) => (
+                    <button key={u} type="button" onClick={() => switchUnit(u)} aria-pressed={unit === u}
+                      className={`rounded-full px-5 py-2 text-sm font-bold transition ${unit === u ? "bg-ink text-cream" : "text-muted hover:text-ink"}`}>
+                      {u === "cm" ? "Centimeter (cm)" : "Meter (m)"}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {calcs.map((c) => {
                 const id = c.it.id;
                 const unitText =
@@ -391,15 +421,15 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
                     {c.on && (
                       <>
                         <div className="grid grid-cols-3 gap-3">
-                          {([["p", "Panjang (cm)"], ["l", "Lebar / dalam (cm)"], ["t", "Tinggi (cm)"]] as const).map(([k, l]) => (
+                          {([["p", `Panjang (${unit})`], ["l", `Lebar / dalam (${unit})`], ["t", `Tinggi (${unit})`]] as const).map(([k, l]) => (
                             <label key={k} className="flex flex-col gap-1.5 text-[13px] font-semibold">
                               <span className="min-h-[2lh] sm:min-h-0">{l}</span>
-                              <input type="number" min={0} inputMode="numeric" value={c.r[k]} onChange={(e) => setRow(id, k, e.target.value)} className="field rounded-[10px] px-3" />
+                              <input type="number" min={0} step={unit === "m" ? "0.01" : "1"} inputMode="decimal" value={c.r[k]} onChange={(e) => setRow(id, k, e.target.value)} className="field rounded-[10px] px-3" />
                             </label>
                           ))}
                         </div>
                         <div className="flex flex-wrap justify-between gap-3 rounded-[10px] bg-[#F8F5F0] px-3.5 py-3 text-sm">
-                          <span className="text-body">{c.q === null ? "—" : num(c.q) + " " + unitSuffix[c.it.method]} × {unitText}</span>
+                          <span className="text-body">{c.q === null ? "—" : c.sides ? `${num(c.sides[0])} m × ${num(c.sides[1])} m = ${num(c.q)} m²` : num(c.q) + " unit"} × {unitText}</span>
                           <span className="text-base font-extrabold">{c.sub === null ? (c.q === null ? "—" : "Menyusul") : rp(c.sub)}</span>
                         </div>
                       </>

@@ -26,19 +26,19 @@ insert into materials (slug, name, description, fit_for, sort_order) values
 insert into material_prices (material_id, price_per_unit, no_lining_discount)
 select id, 3300000, 600000 from materials where slug = 'multiplek';
 
--- Jenis item. per_meter_lari = sisi terpanjang antara panjang & tinggi (min 1 m);
+-- Jenis item. Semua item non-unit dihitung per m² (lihat migrasi 08):
 -- per_meter_persegi = 2 sisi terpanjang (masing-masing min 1 m).
 insert into item_categories (slug, name, pricing_method, default_length_cm, default_width_cm, default_height_cm, has_inner_lining, sort_order) values
-  ('kitchen-set',    'Kitchen Set',             'per_meter_lari',    300, 60, 85,  true,  1),
-  ('lemari-pakaian', 'Lemari Pakaian',          'per_meter_lari',    200, 60, 260, true,  2),
-  ('lemari-display', 'Lemari Display',          'per_meter_lari',    53,  38, 280, true,  3),
-  ('credenza',       'Credenza / Bufet TV',     'per_meter_lari',    310, 40, 34,  true,  4),
+  ('kitchen-set',    'Kitchen Set',             'per_meter_persegi', 300, 60, 85,  true,  1),
+  ('lemari-pakaian', 'Lemari Pakaian',          'per_meter_persegi', 200, 60, 260, true,  2),
+  ('lemari-display', 'Lemari Display',          'per_meter_persegi', 53,  38, 280, true,  3),
+  ('credenza',       'Credenza / Bufet TV',     'per_meter_persegi', 310, 40, 34,  true,  4),
   ('wallpanel',      'Wallpanel / Backdrop TV', 'per_meter_persegi', 153, 5,  276, false, 5),
-  ('meja-tengah',    'Meja Tengah',             'per_meter_lari',    120, 60, 40,  false, 6),
-  ('meja-rias',      'Meja Rias',               'per_meter_lari',    100, 45, 75,  true,  7),
+  ('meja-tengah',    'Meja Tengah',             'per_meter_persegi', 120, 60, 40,  false, 6),
+  ('meja-rias',      'Meja Rias',               'per_meter_persegi', 100, 45, 75,  true,  7),
   ('headboard',      'Panel Headboard',         'per_meter_persegi', 200, 5,  120, false, 8),
-  ('meja-kerja',     'Meja Kerja',              'per_meter_lari',    120, 60, 75,  false, 9),
-  ('rak-buku',       'Rak Buku',                'per_meter_lari',    120, 35, 200, true,  10);
+  ('meja-kerja',     'Meja Kerja',              'per_meter_persegi', 120, 60, 75,  false, 9),
+  ('rak-buku',       'Rak Buku',                'per_meter_persegi', 120, 35, 200, true,  10);
 
 insert into rooms (slug, name, sort_order) values
   ('ruang-keluarga', 'Ruang Keluarga', 1),

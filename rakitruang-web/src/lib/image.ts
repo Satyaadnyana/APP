@@ -7,6 +7,9 @@
  * Safari lama tidak bisa encode WebP → otomatis JPEG.
  */
 export type Compressed = { blob: Blob; type: string; ext: string; width: number; height: number };
+/** Area potong dalam pecahan 0–1 dari lebar/tinggi foto. */
+export type Crop = { x: number; y: number; w: number; h: number };
+type Rect = { sx: number; sy: number; sw: number; sh: number };
 
 async function load(file: File): Promise<{ src: CanvasImageSource; w: number; h: number; close: () => void }> {
   try {
@@ -23,7 +26,8 @@ async function load(file: File): Promise<{ src: CanvasImageSource; w: number; h:
   }
 }
 
-async function encode(src: CanvasImageSource, w: number, h: number, max: number, quality: number): Promise<Compressed> {
+async function encode(src: CanvasImageSource, r: Rect, max: number, quality: number): Promise<Compressed> {
+  const { sw: w, sh: h } = r;
   const scale = Math.min(1, max / Math.max(w, h));
   const cw = Math.max(1, Math.round(w * scale));
   const ch = Math.max(1, Math.round(h * scale));
@@ -32,7 +36,7 @@ async function encode(src: CanvasImageSource, w: number, h: number, max: number,
   canvas.height = ch;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Browser tidak mendukung kompresi foto.");
-  ctx.drawImage(src, 0, 0, cw, ch);
+  ctx.drawImage(src, r.sx, r.sy, r.sw, r.sh, 0, 0, cw, ch);
   const toBlob = (type: string) => new Promise<Blob | null>((res) => canvas.toBlob(res, type, quality));
   let blob = await toBlob("image/webp");
   if (!blob || blob.type !== "image/webp") blob = await toBlob("image/jpeg");
@@ -41,12 +45,15 @@ async function encode(src: CanvasImageSource, w: number, h: number, max: number,
   return { blob, type, ext: type === "image/webp" ? "webp" : "jpg", width: cw, height: ch };
 }
 
-export async function compressPair(file: File): Promise<{ full: Compressed; thumb: Compressed }> {
+export async function compressPair(file: File, crop?: Crop | null): Promise<{ full: Compressed; thumb: Compressed }> {
   if (!file.type.startsWith("image/") && !/\.(heic|heif)$/i.test(file.name)) throw new Error(`${file.name} bukan foto.`);
   const img = await load(file);
   try {
-    const full = await encode(img.src, img.w, img.h, 1600, 0.82);
-    const thumb = await encode(img.src, img.w, img.h, 600, 0.75);
+    const c = crop ?? { x: 0, y: 0, w: 1, h: 1 };
+    const sx = Math.round(c.x * img.w), sy = Math.round(c.y * img.h);
+    const r: Rect = { sx, sy, sw: Math.max(1, Math.min(img.w - sx, Math.round(c.w * img.w))), sh: Math.max(1, Math.min(img.h - sy, Math.round(c.h * img.h))) };
+    const full = await encode(img.src, r, 1600, 0.82);
+    const thumb = await encode(img.src, r, 600, 0.75);
     return { full, thumb };
   } finally {
     img.close();
