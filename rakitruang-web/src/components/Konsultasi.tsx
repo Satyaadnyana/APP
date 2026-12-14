@@ -16,8 +16,8 @@ type Props = {
   imgItem: string;
 };
 
-// Pilihan gaya pengisi bila model berfoto belum sampai 10 (fotonya menyusul)
-const STYLES = ["Minimalis Modern", "Japandi", "Skandinavia", "Industrial", "Klasik Modern", "Kontemporer", "Rustic", "Luxury", "Tropis", "Coastal"];
+// Kartu terakhir di langkah Model: selalu ada, supaya bisa lanjut walau belum ada model yang cocok.
+const CUSTOM_KEY = "custom";
 
 const card = (on: boolean) =>
   `pick flex flex-col gap-2 rounded-2xl p-3 pb-4 text-left text-ink ${on ? "border-2 border-wood-dark bg-[#FBF6EF]" : "border-[1.5px] border-line bg-white"}`;
@@ -25,9 +25,41 @@ const card = (on: boolean) =>
 export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgItem }: Props) {
   const { rooms, items, materials, models: allModels, prices } = catalog;
   const [step, setStep] = useState(0);
+  // Riwayat langkah ikut tombol Back browser/HP: tiap maju = satu entri history.
+  // hist[i] = langkah di entri ke-i milik wizard, pos = entri yang sedang aktif.
+  const hist = useRef<number[]>([0]);
+  const pos = useRef(0);
+  useEffect(() => {
+    window.history.replaceState({ ...window.history.state, rrIdx: 0 }, "");
+    const onPop = (e: PopStateEvent) => {
+      const i = (e.state as { rrIdx?: unknown } | null)?.rrIdx;
+      if (typeof i !== "number" || i >= hist.current.length) return;
+      pos.current = i;
+      setStep(hist.current[i]);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const goStep = (n: number) => {
+    const cur = hist.current[pos.current] ?? 0;
+    if (n === cur) return;
+    if (n > cur) {
+      hist.current = [...hist.current.slice(0, pos.current + 1), n];
+      pos.current += 1;
+      window.history.pushState({ ...window.history.state, rrIdx: pos.current }, "");
+      setStep(n);
+      return;
+    }
+    // Mundur: kembali ke entri history sebelumnya (bukan menambah entri baru)
+    let j = pos.current;
+    while (j > 0 && hist.current[j - 1] >= n) j--;
+    hist.current[j] = n;
+    if (j === pos.current) setStep(n);
+    else window.history.go(j - pos.current); // popstate → setStep(hist[j])
+  };
   const [path, setPath] = useState<Path>(null);
   const [target, setTarget] = useState<string | null>(null);
-  const [model, setModel] = useState<string | null>(null); // id model, atau "gaya:<nama>"
+  const [model, setModel] = useState<string | null>(null); // id model, atau CUSTOM_KEY
   const [mat, setMat] = useState<string | null>(null);
   const [rows, setRows] = useState<Record<string, Row>>({});
   // Satuan input ukuran. rows disimpan dalam satuan ini; toCm() mengubahnya ke cm.
@@ -63,14 +95,13 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [step]);
 
-  // ---- model: yang berfoto dulu, sisanya gaya "foto menyusul" sampai 10
+  // ---- model: hanya model yang diisi admin (aktif & cocok), lalu kartu "Desain custom"
   const photosFor = (m: Model): ModelPhoto[] =>
     isRoom ? m.photos : m.photos.slice().sort((a, b) => Number(b.item === target) - Number(a.item === target));
   const real = !target ? [] : allModels.filter((m) => (isRoom ? m.roomId === target : m.items.includes(target)));
-  const fill = STYLES.filter((n) => !real.some((r) => r.name === n)).slice(0, Math.max(0, 10 - real.length));
-  const modelCards = [
-    ...real.map((m) => ({ key: m.id, name: m.name, photos: photosFor(m), model: m })),
-    ...fill.map((n) => ({ key: "gaya:" + n, name: n, photos: [] as ModelPhoto[], model: null })),
+  const modelCards: { key: string; name: string; style: string | null; photos: ModelPhoto[]; model: Model | null }[] = [
+    ...real.map((m) => ({ key: m.id, name: m.name, style: m.style, photos: photosFor(m), model: m })),
+    { key: CUSTOM_KEY, name: "Desain custom", style: "Sesuai referensimu", photos: [], model: null },
   ];
   const selCard = modelCards.find((c) => c.key === model) ?? null;
   const selModel = selCard?.model ?? null;
@@ -151,7 +182,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
 
   // ---- aksi
   const pickPath = (p: Path) => {
-    setPath(p); setTarget(null); setModel(null); setRows({}); setStep(1);
+    setPath(p); setTarget(null); setModel(null); setRows({}); goStep(1);
   };
   const pickTarget = (id: string) => {
     setTarget(id); setModel(null); setSlide(0);
@@ -177,7 +208,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
   };
   const setRow = (id: string, k: keyof Row, v: string | boolean) => setRows((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
   const reset = () => {
-    setStep(0); setPath(null); setTarget(null); setModel(null); setMat(null); setRows({}); setNote(""); setSlide(0); setLb(-1); setError(""); setSent(null);
+    goStep(0); setPath(null); setTarget(null); setModel(null); setMat(null); setRows({}); setNote(""); setSlide(0); setLb(-1); setError(""); setSent(null);
   };
 
   const phoneNorm = normPhone(phone);
@@ -269,7 +300,7 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
             const cur = i === step, ok = i < step;
             return (
               <li key={i} className="flex-[1_0_auto] sm:flex-[1_1_140px]">
-                <button type="button" disabled={!(ok || cur)} onClick={() => setStep(i)}
+                <button type="button" disabled={!(ok || cur)} onClick={() => goStep(i)}
                   className={`flex w-full items-center gap-2.5 whitespace-nowrap py-1.5 text-[15px] disabled:cursor-not-allowed ${cur ? "font-extrabold" : "font-semibold"} ${cur || ok ? "text-ink" : "text-[#8E887D]"}`}>
                   <span className={`inline-flex size-[30px] flex-none items-center justify-center rounded-full text-[13px] font-extrabold ${cur ? "bg-wood-dark text-white" : ok ? "bg-ink text-white" : "bg-[#F1EBE2] text-muted-2"}`}>
                     {ok ? "✓" : i + 1}
@@ -332,17 +363,19 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
           {/* STEP 2: MODEL */}
           {step === 2 && (
             <>
-              <Heading title={`Pilih model ${targetName}`} sub={`${modelCards.length} pilihan model. Yang berfoto adalah hasil kerja kami, sisanya fotonya menyusul.`} />
+              <Heading title={`Pilih model ${targetName}`} sub={real.length ? `${real.length} model hasil kerja kami. Punya referensi sendiri? Pilih Desain custom.` : "Model untuk pilihan ini segera hadir. Pilih Desain custom untuk lanjut."} />
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(200px,100%),1fr))] gap-4">
                 {modelCards.map((m, i) => (
                   <button key={m.key} type="button" onClick={() => pickModel(m.key, m.model)} className={card(model === m.key)}>
                     <div className="relative">
-                      <Img src={m.photos[0]?.thumb ?? ""} alt={m.photos[0]?.alt} className="aspect-[4/3] w-full rounded-[10px]" />
+                      <Img src={m.photos[0]?.thumb ?? ""} alt={m.photos[0]?.alt} className="aspect-[4/3] w-full rounded-[10px]" label={m.model ? undefined : ""} />
                       {model === m.key && <span className="absolute right-2 top-2 rounded-full bg-wood-dark px-2.5 py-1 text-xs font-bold text-white">Dipilih</span>}
                       {m.photos.length > 1 && <span className="absolute bottom-2 left-2 rounded-full bg-ink/80 px-2.5 py-1 text-xs font-bold text-white">{m.photos.length} foto</span>}
                     </div>
-                    <span className="text-xs font-bold text-wood-dark">MODEL {String(i + 1).padStart(2, "0")}</span>
+                    <span className="text-xs font-bold text-wood-dark">{m.model ? `MODEL ${String(i + 1).padStart(2, "0")}` : "CUSTOM"}</span>
                     <span className="text-base font-bold">{m.name}</span>
+                    {m.style && m.style.toLowerCase() !== m.name.toLowerCase() && <span className="text-[13px] font-semibold text-muted-2">{m.style}</span>}
+                    {m.model?.description && <span className="line-clamp-3 text-[13px] leading-normal text-muted-2">{m.model.description}</span>}
                   </button>
                 ))}
               </div>
@@ -487,9 +520,9 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
           )}
 
           <div className="flex justify-between gap-3 border-t border-line pt-6">
-            <button type="button" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className="btn-outline">← Kembali</button>
+            <button type="button" onClick={() => goStep(Math.max(0, step - 1))} disabled={step === 0} className="btn-outline">← Kembali</button>
             {step > 0 && step < 4 && (
-              <button type="button" onClick={() => setStep((s) => Math.min(4, s + 1))} disabled={!done[step]} className="btn-dark">Lanjut →</button>
+              <button type="button" onClick={() => goStep(Math.min(4, step + 1))} disabled={!done[step]} className="btn-dark">Lanjut →</button>
             )}
             {step === 4 && (
               <button type="button" onClick={reset} className="px-2 py-3.5 text-[15px] font-bold text-wood-deep">Ulangi dari awal</button>
@@ -531,6 +564,9 @@ export default function Konsultasi({ catalog, whatsapp, minMeter, imgRoom, imgIt
                 )}
               </div>
             </div>
+          )}
+          {selModel?.description && (
+            <p className="whitespace-pre-line rounded-xl bg-[#F8F5F0] px-3.5 py-3 text-sm leading-relaxed text-body">{selModel.description}</p>
           )}
           {summary.map((r) => (
             <div key={r.k} className="flex flex-col gap-1 border-b border-[#F1EBE2] pb-3.5">

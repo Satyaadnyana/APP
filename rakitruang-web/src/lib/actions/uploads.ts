@@ -5,9 +5,10 @@ import { requireAdmin } from "../auth";
 import { withTx, sql } from "../db";
 import { isUuid } from "../form";
 import type { UploadSlot, Uploaded } from "../image";
+import { PORTFOLIO_MAX_PAGES } from "../portfolio";
 import { makeSlots, removeFiles, under, type Bucket } from "../storage";
 
-export type UploadKind = "model" | "room" | "item" | "material" | "material_sample" | "project" | "site";
+export type UploadKind = "model" | "room" | "item" | "material" | "material_sample" | "project" | "portfolio_pdf" | "site";
 
 const PLACE: Record<UploadKind, { bucket: Bucket; prefix: string }> = {
   model: { bucket: "catalog", prefix: "models" },
@@ -16,9 +17,10 @@ const PLACE: Record<UploadKind, { bucket: Bucket; prefix: string }> = {
   material: { bucket: "catalog", prefix: "materials" },
   material_sample: { bucket: "catalog", prefix: "materials" },
   project: { bucket: "portfolio", prefix: "projects" },
+  portfolio_pdf: { bucket: "portfolio", prefix: "pdf" },
   site: { bucket: "catalog", prefix: "site" },
 };
-const MAX: Partial<Record<UploadKind, number>> = { model: 12, project: 20 };
+const MAX: Partial<Record<UploadKind, number>> = { model: 12, project: 20, portfolio_pdf: PORTFOLIO_MAX_PAGES };
 
 async function validOwner(kind: UploadKind, owner: string): Promise<boolean> {
   if (kind === "site") {
@@ -84,6 +86,20 @@ export async function adminAttach(kind: UploadKind, owner: string, files: Upload
           await tx`update projects set cover_path = ${first.thumb} where id = ${owner} and cover_path is null`;
           break;
         }
+        case "portfolio_pdf": {
+          // PDF baru menggantikan seluruh halaman lama.
+          const old = await tx<{ storage_path: string; thumb_path: string | null }[]>`
+            delete from project_images where project_id = ${owner} returning storage_path, thumb_path`;
+          oldFiles = old.flatMap((x) => [x.storage_path, x.thumb_path ?? ""]);
+          let i = 0;
+          for (const f of list) {
+            await tx`insert into project_images (project_id, storage_path, thumb_path, alt, sort_order)
+                     values (${owner}, ${f.path}, ${f.thumb}, ${`Halaman ${i + 1}`}, ${i})`;
+            i++;
+          }
+          await tx`update projects set cover_path = ${first.thumb}, completed_at = current_date, is_published = true where id = ${owner}`;
+          break;
+        }
         case "room": {
           const [r] = await tx<{ cover_path: string | null }[]>`select cover_path from rooms where id = ${owner} for update`;
           oldFiles = [r?.cover_path ?? ""];
@@ -127,7 +143,7 @@ export async function adminAttach(kind: UploadKind, owner: string, files: Upload
     return { ok: false, error: "Gagal menyimpan foto. Coba lagi." };
   }
   // Foto lama (diganti) & sisa file yang tidak dipakai
-  await removeFiles(p.bucket, [...oldFiles, ...extra, ...list.slice(1).filter(() => kind !== "model" && kind !== "project").flatMap((f) => [f.path, f.thumb])]);
+  await removeFiles(p.bucket, [...oldFiles, ...extra, ...list.slice(1).filter(() => kind !== "model" && kind !== "project" && kind !== "portfolio_pdf").flatMap((f) => [f.path, f.thumb])]);
   revalidatePath("/", "layout");
   return { ok: true };
 }

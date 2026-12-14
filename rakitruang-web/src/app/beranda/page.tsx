@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PortfolioViewer } from "@/components/PortfolioViewer";
 import { Arrow, Img, Mark } from "@/components/site";
 import { billableQty, rpShort } from "@/lib/format";
-import { getCatalog, getProjects, getSettings, getSiteMedia, type Catalog } from "@/lib/queries";
+import { getCatalog, getPortfolio, getSettings, getSiteMedia, type Catalog } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Beranda" };
@@ -50,7 +51,7 @@ function sampleEstimate(c: Catalog, minM: number) {
 }
 
 export default async function Beranda() {
-  const [cat, projects, settings, media] = await Promise.all([getCatalog(), getProjects(), getSettings(), getSiteMedia()]);
+  const [cat, portfolio, settings, media] = await Promise.all([getCatalog(), getPortfolio(), getSettings(), getSiteMedia()]);
   const est = sampleEstimate(cat, settings.minMeter);
   const heroImg = media.beranda_hero?.url ?? "";
   const heroSmall = media.beranda_hero_2?.url || media.beranda_hero_3?.url || "";
@@ -62,7 +63,6 @@ export default async function Beranda() {
   const bentoSpan = ["sm:col-span-2 sm:row-span-2", "sm:col-span-2", ""];
   const itemName = (id: string) => cat.items.find((i) => i.id === id)?.name ?? "";
   const roomName = (id: string | null) => cat.rooms.find((r) => r.id === id)?.name ?? "";
-  const [p0, ...pRest] = projects;
   const wa = settings.whatsapp;
 
   return (
@@ -168,7 +168,7 @@ export default async function Beranda() {
                 <div className="absolute inset-x-5 bottom-[18px] flex items-end justify-between gap-3 text-cream">
                   <div className="flex flex-col gap-1">
                     <span className="font-serif text-[23px] font-semibold">{m.name}</span>
-                    <span className="text-[13px] text-[#EDE6DB]">{[roomName(m.roomId), m.items.map(itemName).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
+                    <span className="text-[13px] text-[#EDE6DB]">{[m.style, roomName(m.roomId) || m.items.map(itemName).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
                   </div>
                   <span className="inline-flex flex-none items-center gap-1.5 rounded-full border border-[rgba(251,248,243,.4)] bg-[rgba(251,248,243,.18)] px-2.5 py-1 text-xs font-semibold backdrop-blur">{m.photos.length} foto</span>
                 </div>
@@ -255,40 +255,20 @@ export default async function Beranda() {
       </section>
 
       {/* PORTOFOLIO */}
-      <section id="portofolio" className="scroll-mt-20 bg-sand">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-9 px-[5%] py-[84px]">
-          <div className="flex flex-wrap items-end justify-between gap-5">
+      <section id="portofolio" className="scroll-mt-20 overflow-hidden bg-ink-deep text-cream">
+        <div className="flex flex-col gap-10 py-[84px]">
+          <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-end justify-between gap-5 px-[5%]">
             <div className="flex flex-col gap-3">
-              <span className="eyebrow">PORTOFOLIO</span>
-              <h2 className="h-section">Proyek yang sudah kami rakit</h2>
+              <span className="text-xs font-semibold tracking-[0.24em] text-accent-light">PORTOFOLIO</span>
+              <h2 className="h-section">{portfolio ? portfolio.title : "Proyek yang sudah kami rakit"}</h2>
+              {portfolio && <span className="text-[15px] text-[#B5AA9C]">Geser untuk melihat tiap halaman · klik untuk layar penuh</span>}
             </div>
-            <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-2 hover:text-wood">Selengkapnya di Instagram @{settings.instagram}</a>
+            <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noopener noreferrer" className="text-sm text-[#B5AA9C] hover:text-cream">Selengkapnya di Instagram @{settings.instagram}</a>
           </div>
-          {p0 ? (
-            <div className="flex flex-wrap gap-5">
-              <div className="lift flex flex-[3_1_520px] flex-col overflow-hidden rounded-3xl bg-white">
-                <div className="zoom"><Img src={p0.cover} alt={p0.title} className="aspect-[16/10] w-full" /></div>
-                <div className="flex flex-col gap-1.5 px-6 py-5">
-                  <span className="font-serif text-2xl font-semibold">{p0.title}{p0.location ? ` · ${p0.location}` : ""}</span>
-                  {p0.description && <span className="text-sm text-muted-2">{p0.description}</span>}
-                </div>
-              </div>
-              {pRest.length > 0 && (
-                <div className="flex flex-[2_1_340px] flex-col gap-5">
-                  {pRest.slice(0, 3).map((p) => (
-                    <div key={p.id} className="lift flex flex-1 flex-col overflow-hidden rounded-3xl bg-white">
-                      <div className="zoom"><Img src={p.cover} alt={p.title} className="aspect-video w-full" /></div>
-                      <div className="flex flex-col gap-1 px-5 py-4">
-                        <span className="font-serif text-[19px] font-semibold">{p.title}{p.location ? ` · ${p.location}` : ""}</span>
-                        {p.description && <span className="text-[13px] text-muted-2">{p.description}</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+          {portfolio ? (
+            <PortfolioViewer pages={portfolio.pages} title={portfolio.title} />
           ) : (
-            <p className="rounded-3xl bg-white p-8 text-muted">Portofolio sedang kami siapkan. Sementara itu, lihat hasil kerja kami di Instagram @{settings.instagram}.</p>
+            <p className="mx-[5%] rounded-3xl border border-[#443D37] p-8 text-[#D9CFC2] lg:mx-auto lg:w-full lg:max-w-[1280px]">Portofolio sedang kami siapkan. Sementara itu, lihat hasil kerja kami di Instagram @{settings.instagram}.</p>
           )}
         </div>
       </section>

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { sql } from "./db";
 import { mediaUrl } from "./media";
+import { PORTFOLIO_SLUG } from "./portfolio";
 import type { PricingMethod } from "./format";
 
 // ---------------------------------------------------------------------------
@@ -59,7 +60,7 @@ export type Material = {
 export type PriceCell = { unit: number; base: number; source: "khusus" | "umum" };
 export type ModelPhoto = { url: string; thumb: string; alt: string; item: string | null };
 export type Model = {
-  id: string; slug: string; name: string; style: string | null; roomId: string | null;
+  id: string; slug: string; name: string; style: string | null; description: string | null; roomId: string | null;
   items: string[]; dims: Record<string, [number | null, number | null, number | null]>; photos: ModelPhoto[];
 };
 
@@ -90,9 +91,9 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
     db<{ item_category_id: string; material_id: string; unit_price: number | null; base_price: number | null;
       price_source: "khusus" | "umum" | null }[]>`
       select item_category_id, material_id, unit_price, base_price, price_source from price_matrix`,
-    db<{ id: string; slug: string; name: string; style: string | null; room_id: string | null;
+    db<{ id: string; slug: string; name: string; style: string | null; description: string | null; room_id: string | null;
       photos: { path: string; thumb: string; alt: string | null; item: string | null }[] | null; sort_order: number }[]>`
-      select c.id, c.slug, c.name, c.style, c.room_id, c.photos, m.sort_order
+      select c.id, c.slug, c.name, c.style, m.description, c.room_id, c.photos, m.sort_order
       from public_model_cards c join design_models m on m.id = c.id
       order by m.sort_order, c.name`,
     db<{ model_id: string; item_category_id: string; default_length_cm: number | null;
@@ -128,7 +129,7 @@ export const getCatalog = cache(async (): Promise<Catalog> => {
     models: cards.map((c) => {
       const mi = modelItems.filter((x) => x.model_id === c.id && activeItems.has(x.item_category_id));
       return {
-        id: c.id, slug: c.slug, name: c.name, style: c.style, roomId: c.room_id,
+        id: c.id, slug: c.slug, name: c.name, style: c.style, description: c.description, roomId: c.room_id,
         items: mi.map((x) => x.item_category_id),
         dims: Object.fromEntries(mi.map((x) => [x.item_category_id, [x.default_length_cm, x.default_width_cm, x.default_height_cm]])),
         photos: (c.photos ?? []).map((p) => ({ url: mediaUrl(p.path), thumb: mediaUrl(p.thumb), alt: p.alt ?? "", item: p.item })),
@@ -154,7 +155,7 @@ export const getProjects = cache(async (): Promise<Project[]> => {
            (select jsonb_agg(jsonb_build_object('path', i.storage_path, 'thumb', i.thumb_path, 'alt', i.alt) order by i.sort_order)
               from project_images i where i.project_id = p.id) as photos
     from projects p left join rooms r on r.id = p.room_id
-    where p.is_published
+    where p.is_published and p.slug <> ${PORTFOLIO_SLUG}
     order by p.sort_order, p.completed_at desc nulls last, p.created_at desc`;
   return rows.map((p) => {
     const photos = (p.photos ?? []).map((x) => ({ url: mediaUrl(x.path, "portfolio"), thumb: mediaUrl(x.thumb ?? x.path, "portfolio"), alt: x.alt ?? p.title }));
@@ -163,6 +164,27 @@ export const getProjects = cache(async (): Promise<Project[]> => {
       cover: p.cover_path ? mediaUrl(p.cover_path, "portfolio") : (photos[0]?.thumb ?? ""), photos,
     };
   });
+});
+
+/** Portofolio PDF (halaman sudah jadi gambar). null = belum diupload / disembunyikan. */
+export type Portfolio = { title: string; updated: string | null; pages: { url: string; thumb: string; alt: string }[] };
+export const getPortfolio = cache(async (): Promise<Portfolio | null> => {
+  const db = sql();
+  const [p] = await db<{ id: string; title: string; completed_at: string | null }[]>`
+    select id, title, completed_at::text from projects where slug = ${PORTFOLIO_SLUG} and is_published`;
+  if (!p) return null;
+  const imgs = await db<{ storage_path: string; thumb_path: string | null; alt: string | null }[]>`
+    select storage_path, thumb_path, alt from project_images where project_id = ${p.id} order by sort_order, id`;
+  if (!imgs.length) return null;
+  return {
+    title: p.title,
+    updated: p.completed_at,
+    pages: imgs.map((x, i) => ({
+      url: mediaUrl(x.storage_path, "portfolio"),
+      thumb: mediaUrl(x.thumb_path ?? x.storage_path, "portfolio"),
+      alt: x.alt ?? `Halaman ${i + 1}`,
+    })),
+  };
 });
 
 // ---------------------------------------------------------------------------

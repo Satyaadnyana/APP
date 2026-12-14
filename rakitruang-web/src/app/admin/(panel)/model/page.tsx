@@ -11,8 +11,8 @@ import { sql } from "@/lib/db";
 import { isUuid } from "@/lib/form";
 import { mediaUrl } from "@/lib/media";
 
+import { STYLE_SUGGESTIONS } from "@/lib/styles";
 export const metadata: Metadata = { title: "Model & Foto" };
-const STYLES = ["Minimalis Modern", "Japandi", "Skandinavia", "Industrial", "Klasik Modern", "Kontemporer", "Rustic", "Luxury", "Tropis", "Coastal"];
 const MAX_PHOTOS = 12;
 
 export default async function ModelPage({ searchParams }: PageProps<"/admin/model">) {
@@ -30,6 +30,7 @@ export default async function ModelPage({ searchParams }: PageProps<"/admin/mode
     db<{ id: string; name: string }[]>`select id, name from rooms order by sort_order, name`,
     db<{ id: string; name: string; is_active: boolean }[]>`select id, name, is_active from item_categories order by sort_order, name`,
   ]);
+  const usedStyles = models.map((m) => m.style).filter((x): x is string => !!x);
   const shown = models.filter((m) => roomFilter === "all" || (roomFilter === "none" ? !m.room_id : m.room_id === roomFilter));
   const selId = typeof sp.id === "string" && isUuid(sp.id) ? sp.id : shown[0]?.id;
   const sel = models.find((m) => m.id === selId) ?? null;
@@ -85,17 +86,17 @@ export default async function ModelPage({ searchParams }: PageProps<"/admin/mode
                   </select>
                 </label>
                 <label className="lbl text-[13px]">Gaya
-                  <select name="style" defaultValue={sel.style ?? ""} className="field-sm py-2.5">
-                    <option value="">—</option>
-                    {[...new Set([...STYLES, ...(sel.style ? [sel.style] : [])])].map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  <input name="style" defaultValue={sel.style ?? ""} list="style-suggestions" maxLength={60} placeholder="Ketik gaya, mis. Japandi" autoComplete="off" className="field-sm py-2.5" />
+                  <datalist id="style-suggestions">
+                    {[...new Set([...usedStyles, ...STYLE_SUGGESTIONS])].map((s) => <option key={s} value={s} />)}
+                  </datalist>
                 </label>
                 <label className="lbl text-[13px]">Urutan
                   <input name="sort_order" type="number" defaultValue={detail?.sort_order ?? 0} className="field-sm py-2.5" />
                 </label>
               </div>
               <label className="lbl text-[13px]">Deskripsi (opsional)
-                <input name="description" defaultValue={detail?.description ?? ""} className="field-sm py-2.5" />
+                <textarea name="description" defaultValue={detail?.description ?? ""} rows={3} maxLength={1000} placeholder="Tampil di halaman Konsultasi saat model ini dilihat / dipilih" className="field-sm py-2.5" />
               </label>
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-2 text-[13px] font-semibold">Item dalam set ini <span className="font-medium text-muted-2">— model ini juga muncul saat customer memilih item tersebut di jalur Per Item</span></legend>

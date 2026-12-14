@@ -60,6 +60,14 @@ export async function compressPair(file: File, crop?: Crop | null): Promise<{ fu
   }
 }
 
+/** Kompres gambar dari canvas (mis. halaman PDF) jadi pasangan foto penuh + thumbnail. */
+export async function compressCanvas(canvas: HTMLCanvasElement, max = 2000): Promise<{ full: Compressed; thumb: Compressed }> {
+  const r: Rect = { sx: 0, sy: 0, sw: canvas.width, sh: canvas.height };
+  const full = await encode(canvas, r, max, 0.85);
+  const thumb = await encode(canvas, r, 480, 0.75);
+  return { full, thumb };
+}
+
 /** Slot upload yang dibuat server (path + token signed upload URL). */
 export type UploadSlot = { bucket: string; path: string; token: string; thumbPath: string; thumbToken: string };
 export type Uploaded = { path: string; thumb: string; width: number; height: number; size: number };

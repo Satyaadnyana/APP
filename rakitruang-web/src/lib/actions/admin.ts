@@ -6,6 +6,8 @@ import { requireAdmin } from "../auth";
 import { withTx, type Tx } from "../db";
 import { bool, dbError, int, isUuid, money, str, uuid, type ActionState } from "../form";
 import { normPhone, phoneOk, slugify } from "../format";
+import { PORTFOLIO_SLUG } from "../portfolio";
+import { normStyle } from "../styles";
 import { removeFiles } from "../storage";
 
 /** Semua halaman membaca DB langsung; ini menyegarkan cache router. */
@@ -59,7 +61,9 @@ export async function saveModel(_: ActionState, fd: FormData): Promise<ActionSta
   const items = fd.getAll("items").filter(isUuid);
   return run(async (tx) => {
     const slug = await uniqueSlug(tx, "design_models", name, id);
-    await tx`update design_models set name = ${name}, slug = ${slug}, room_id = ${roomId}, style = ${str(fd, "style")},
+    const used = (await tx<{ style: string }[]>`select distinct style from design_models where style is not null and id <> ${id}`).map((x) => x.style);
+    const style = normStyle(str(fd, "style"), used);
+    await tx`update design_models set name = ${name.replace(/\s+/g, " ")}, slug = ${slug}, room_id = ${roomId}, style = ${style},
              description = ${str(fd, "description")}, sort_order = ${int(fd, "sort_order") ?? 0} where id = ${id}`;
     await tx`delete from design_model_items where model_id = ${id} and not (item_category_id = any(${items}::uuid[]))`;
     let i = 0;
@@ -353,6 +357,30 @@ export async function clearMaterialPhoto(_: ActionState, fd: FormData): Promise<
 // =====================================================================
 // PORTOFOLIO
 // =====================================================================
+/** Id baris portofolio PDF; dibuat otomatis saat upload pertama. */
+export async function ensurePortfolioDoc(): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const admin = await requireAdmin();
+  try {
+    const id = await withTx(admin.email, async (tx) => {
+      const [p] = await tx<{ id: string }[]>`
+        insert into projects (slug, title, sort_order, is_published) values (${PORTFOLIO_SLUG}, 'Portfolio Rakit Ruang Studio', -1, true)
+        on conflict (slug) do update set slug = excluded.slug returning id`;
+      return p.id;
+    });
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: dbError(e) };
+  }
+}
+
+export async function renamePortfolio(_: ActionState, fd: FormData): Promise<ActionState> {
+  const title = str(fd, "title");
+  if (!title) return { error: "Judul wajib diisi." };
+  return run(async (tx) => {
+    await tx`update projects set title = ${title} where slug = ${PORTFOLIO_SLUG}`;
+  }, "Judul tersimpan.");
+}
+
 export async function createProject(): Promise<void> {
   const admin = await requireAdmin();
   const id = await withTx(admin.email, async (tx) => {
